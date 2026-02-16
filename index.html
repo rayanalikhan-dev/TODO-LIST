@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TODO-APP RAK</title>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+:root {
+  --sky1:#6dd5fa;
+  --sky2:#2980b9;
+  --primary:#4facfe;
+  --primary-dark:#00f2fe;
+  --glass:rgba(255,255,255,0.15);
+  --border:rgba(255,255,255,0.3);
+  --text:#ffffff;
+}
+
+/* Winter */
+body.winter {
+  --sky1:#6dd5fa;
+  --sky2:#2980b9;
+  --primary:#4facfe;
+  --primary-dark:#00f2fe;
+}
+
+/* Spring */
+body.spring {
+  --sky1:#a8e063;
+  --sky2:#56ab2f;
+  --primary:#56ab2f;
+  --primary-dark:#a8e063;
+}
+
+/* Summer */
+body.summer {
+  --sky1:#ff9966;
+  --sky2:#ff5e62;
+  --primary:#ff9966;
+  --primary-dark:#ff5e62;
+}
+
+/* Autumn */
+body.autumn {
+  --sky1:#d38312;
+  --sky2:#a83232;
+  --primary:#d38312;
+  --primary-dark:#a83232;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;font-family:Inter,sans-serif;}
+
+body{
+  height:100vh;
+  background:linear-gradient(var(--sky1),var(--sky2));
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  overflow:hidden;
+  transition:background 1.5s ease;
+}
+
+/* Day Night Overlay */
+#overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,40,0);
+  pointer-events:none;
+  transition:background 3s linear;
+  z-index:0;
+}
+
+canvas{
+  position:fixed;
+  inset:0;
+  z-index:0;
+}
+
+
+.app{
+  width:420px;
+  max-height:90vh;
+  padding:25px;
+  border-radius:20px;
+  backdrop-filter:blur(25px);
+  background:var(--glass);
+  border:1px solid var(--border);
+  box-shadow:0 20px 40px rgba(0,0,0,0.3);
+  display:flex;
+  flex-direction:column;
+  z-index:1;
+}
+
+.header{
+  display:flex;
+  justify-content:space-between;
+  margin-bottom:15px;
+}
+
+h1{
+  font-size:24px;
+  font-weight:600;
+  color: black;
+}
+h1:hover{
+  color:var(--primary);
+  transition:0.3s;
+}
+h1{color:var(--text);}
+
+select{
+  padding:6px 10px;
+  border:none;
+  border-radius:8px;
+  background:var(--primary);
+  color:rgb(0, 0, 0);
+  transition:0.4s;
+}
+.input-group{
+  display:flex;
+  gap:10px;
+  margin-bottom:15px;
+}
+
+input{
+  flex:1;
+  padding:10px;
+  border:none;
+  border-radius:10px;
+  background:rgba(255,255,255,0.2);
+  color:var(--text);
+}
+
+button{
+  padding:10px 15px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+  color:white;
+  background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+  transition:0.4s;
+}
+
+button:hover{transform:scale(1.05);}
+
+.tasks{overflow-y:auto;}
+
+.task{
+  background:rgba(255,255,255,0.2);
+  padding:10px;
+  border-radius:10px;
+  margin-bottom:8px;
+  display:flex;
+  justify-content:space-between;
+}
+
+.task span{color:var(--text);}
+.task.completed span{text-decoration:line-through;opacity:0.6;}
+
+.small-btn{padding:5px 8px;font-size:12px;}
+
+.sun-rays{
+  position:fixed;
+  width:200%;
+  height:200%;
+  background:radial-gradient(circle,rgba(255,255,255,0.3),transparent 60%);
+  animation:spin 20s linear infinite;
+  z-index:0;
+  pointer-events:none;
+}
+
+@keyframes spin{
+  from{transform:rotate(0deg);}
+  to{transform:rotate(360deg);}
+}
+</style>
+</head>
+
+<body class="winter">
+
+<canvas id="canvas"></canvas>
+<div id="overlay"></div>
+
+<div class="app">
+  <div class="header">
+    <h1>Todo-App</h1>
+    <select id="theme">
+      <option value="winter">❄ Winter</option>
+      <option value="spring">🌸 Spring</option>
+      <option value="summer">☀ Summer</option>
+      <option value="autumn">🍂 Autumn</option>
+    </select>
+  </div>
+
+  <div class="input-group">
+    <input type="text" id="taskInput" placeholder="Enter task...">
+    <button id="addBtn">Add</button>
+  </div>
+
+  <div class="tasks" id="taskList"></div>
+</div>
+
+<script>
+
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+
+function resize(){
+  canvas.width=innerWidth;
+  canvas.height=innerHeight;
+}
+resize();
+addEventListener("resize",resize);
+
+let particles=[];
+let wind=0;
+let currentTheme="winter";
+
+class Particle{
+  constructor(type){
+    this.type=type;
+    this.reset();
+  }
+  reset(){
+    this.x=Math.random()*canvas.width;
+    this.y=Math.random()*canvas.height;
+    this.size=Math.random()*3+2;
+    this.speedY=Math.random()*1+0.5;
+    this.speedX=Math.random()*0.5-0.25;
+  }
+  update(){
+    this.y+=this.speedY;
+    this.x+=this.speedX+wind;
+
+    if(this.y>canvas.height) this.y=0;
+    if(this.x>canvas.width) this.x=0;
+    if(this.x<0) this.x=canvas.width;
+  }
+  draw(){
+    if(this.type==="winter"){
+      ctx.fillStyle="white";
+    }
+    if(this.type==="spring"){
+      ctx.fillStyle="pink";
+    }
+    if(this.type==="autumn"){
+      ctx.fillStyle="orange";
+    }
+    ctx.beginPath();
+    ctx.arc(this.x,this.y,this.size,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function initParticles(type){
+  particles=[];
+  currentTheme=type;
+
+  if(type==="summer"){
+    document.body.appendChild(createSun());
+    return;
+  } else {
+    removeSun();
+  }
+
+  for(let i=0;i<120;i++){
+    particles.push(new Particle(type));
+  }
+}
+
+function animate(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles.forEach(p=>{
+    p.update();
+    p.draw();
+  });
+  requestAnimationFrame(animate);
+}
+animate();
+
+/* Wind */
+setInterval(()=>{
+  wind=currentTheme==="autumn"?(Math.random()-0.5)*1.5:(Math.random()-0.5)*0.3;
+},3000);
+
+/* Sun */
+function createSun(){
+  if(document.querySelector(".sun-rays")) return;
+  const sun=document.createElement("div");
+  sun.className="sun-rays";
+  document.body.appendChild(sun);
+}
+function removeSun(){
+  const sun=document.querySelector(".sun-rays");
+  if(sun) sun.remove();
+}
+
+/* Day Night */
+let night=false;
+setInterval(()=>{
+  night=!night;
+  document.getElementById("overlay").style.background=
+  night?"rgba(0,0,40,0.55)":"rgba(0,0,40,0)";
+},10000);
+
+const themeSelect=document.getElementById("theme");
+themeSelect.addEventListener("change",e=>{
+  document.body.className=e.target.value;
+  initParticles(e.target.value);
+});
+initParticles("winter");
+const taskInput = document.getElementById("taskInput");
+const addBtn = document.getElementById("addBtn");
+const taskList = document.getElementById("taskList");
+
+let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+
+function save() {
+  localStorage.setItem("tasks", JSON.stringify(tasks));
+}
+
+function render() {
+  taskList.innerHTML = "";
+
+  tasks.forEach((task, i) => {
+    const div = document.createElement("div");
+    div.className = "task";
+    if (task.completed) div.classList.add("completed");
+
+    div.innerHTML = `
+      <span>${task.text}</span>
+      <div>
+        <button class="small-btn complete">✓</button>
+        <button class="small-btn edit">✎</button>
+        <button class="small-btn delete">✕</button>
+      </div>
+    `;
+
+    div.querySelector(".complete").onclick = () => {
+      task.completed = !task.completed;
+      save();
+      render();
+    };
+
+
+    div.querySelector(".edit").onclick = () => {
+      Swal.fire({
+        title: "Edit Task",
+        input: "text",
+        inputValue: task.text,
+        showCancelButton: true,
+        confirmButtonText: "Update"
+      }).then(result => {
+        if (result.isConfirmed && result.value.trim() !== "") {
+          task.text = result.value.trim();
+          save();
+          render();
+          Swal.fire({
+            icon: "success",
+            title: "Task Updated",
+            timer: 1200,
+            showConfirmButton: false
+          });
+        }
+      });
+    };
+
+
+    div.querySelector(".delete").onclick = () => {
+      Swal.fire({
+        title: "Delete this task?",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Delete"
+      }).then(result => {
+        if (result.isConfirmed) {
+          tasks.splice(i, 1);
+          save();
+          render();
+          Swal.fire({
+            icon: "success",
+            title: "Task Deleted",
+            timer: 1200,
+            showConfirmButton: false
+          });
+        }
+      });
+    };
+
+    taskList.appendChild(div);
+  });
+}
+
+function addTask() {
+  const text = taskInput.value.trim();
+
+  if (!text) {
+    Swal.fire({
+      icon: "error",
+      title: "Oops!",
+      text: "Task cannot be empty"
+    });
+    return;
+  }
+
+  tasks.push({ text, completed: false });
+  taskInput.value = "";
+  save();
+  render();
+
+  Swal.fire({
+    icon: "success",
+    title: "Task Added",
+    timer: 1000,
+    showConfirmButton: false
+  });
+}
+
+addBtn.onclick = addTask;
+taskInput.addEventListener("keypress", e => {
+  if (e.key === "Enter") addTask();
+});
+
+render();
+
+</script>
+
+</body>
+</html>
